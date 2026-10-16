@@ -1,0 +1,18 @@
+# Random-forest baseline (heep.baselines.rf). Values of the paper's RF runs, taken from
+# cfg.train.statistical_baseline of the original resolved configs and from
+# scripts/paper_revision/train_random_forest_baseline.py. These equal
+# heep.baselines.rf.DEFAULT_CONFIG; pass this file with --config to make the run explicit.
+method: rf
+# nine common physical signals, selected by name in this order (feature column order)
+signals: [beta_p, li, q95, n_equal_1_normalized, Greenwald_fraction, lower_gap, kappa, ip_error_normalized, v_loop]
+step_ms: 5                      # common prepared grid (200 Hz)
+windows_ms: [50, 250]           # causal inclusive windows: mean, std, slope
+feature_count: 63               # 9 current values + 2 windows x 3 statistics x 9 signals
+max_training_landmarks_per_shot: 200
+n_estimators: 500
+min_samples_leaf: 20
+class_weight: null
+split_seed: 42                  # dataset split seed (independent of the RF seed)
+evaluation_t_useful: 0.040      # loader t_useful for calibration/monitor/test scoring (training uses H)
+horizons_ms: [20, 40, 80, 120, 240, 360]
+# Selected horizon per device (monitor split, seed 0): d3d 120 ms, cmod 240 ms, east 80 ms.

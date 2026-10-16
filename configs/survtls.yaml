@@ -1,0 +1,48 @@
+# survTLS: horizon-truncated discrete hazards with at-risk weights
+# u_k = 1 - sum_{j<k} pmf_j; alarm score max_k q_exp(k dt) F_k with h_max = H.
+# Original: train.loss_type=survtls, h_true = dataset t_useful = H,
+# survtls_t_max_seconds = h_max, survtls_alarm_h_max_seconds = H.
+method: survtls
+
+target:
+  horizon: 0.040          # H [s]: loss horizon, alarm h_max and training cohort
+  t_max: 0.120            # output bins cover t_max (paper sweep: max(0.12, 3 H))
+  time_step: 0.005        # bin width dt [s] (paper: 0.001 or 0.005; null = data step)
+  length_scale: 10.0      # Gaussian smoothing: std = (R/dt) / length_scale
+  gamma: 25.0             # q_exp priority rate [1/s]
+  bias_init: true         # output bias = logit(mean training hazard labels)
+
+encoder:
+  encoder: gru_mlp
+  hidden_dim: 64
+  embedding_depth: 1
+  recurrent_layers: 1
+  gru_output_layer_norm: true
+  gru_bptt_chunk_timesteps: 256
+  mlp_window_timesteps: 10
+  mlp_hidden_dim: 64
+  mlp_depth: 2
+
+data:
+  split_seed: 42
+  calibration_fraction: 0.1
+  monitor_fraction: 0.1
+  test_fraction: 0.2
+  min_len: 15
+  max_len: 2048
+  eval_t_useful: 0.040
+
+train:
+  lr: 1.0e-4              # paper: 1e-4 (1e-3 also swept)
+  batch_size: 50
+  epochs: 210
+  warmup_epochs: 10
+  grad_clip: 1.0
+  patience: 100
+  monitor_deadline: 0.040
+  pos_weight: 1.0         # unused by survTLS
+
+machines:  # selected on the monitor split (seed 0)
+  d3d: {target: {horizon: 0.040, t_max: 0.120, time_step: 0.001}, train: {lr: 1.0e-4}}
+  cmod: {target: {horizon: 0.080, t_max: 0.120, time_step: 0.005}, train: {lr: 1.0e-4}}
+  east: {target: {horizon: 0.360, t_max: 1.080, time_step: 0.005}, train: {lr: 1.0e-3}}

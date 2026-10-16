@@ -1,0 +1,44 @@
+# Hard EEP: hard target 1{R <= H}, BCE averaged over timesteps then shots.
+# Original: train.loss_type=tls, train.tls.smoothing_fn=q_kro with
+# h_true = h_min = h_max = dataset t_useful = H.
+method: hard_eep
+
+target:
+  horizon: 0.040          # H [s]; also the training-cohort horizon (dataset t_useful)
+
+encoder:
+  encoder: gru_mlp        # gru_mlp | gru | mlp (ablations)
+  hidden_dim: 64
+  embedding_depth: 1
+  recurrent_layers: 1
+  gru_output_layer_norm: true
+  gru_bptt_chunk_timesteps: 256
+  mlp_window_timesteps: 10
+  mlp_hidden_dim: 64
+  mlp_depth: 2
+
+data:
+  split_seed: 42
+  calibration_fraction: 0.1
+  monitor_fraction: 0.1
+  test_fraction: 0.2
+  min_len: 15
+  max_len: 2048
+  eval_t_useful: 0.040    # cohort used to score calibration/monitor/test
+
+train:
+  lr: 1.0e-3
+  batch_size: 50
+  epochs: 210
+  warmup_epochs: 10
+  grad_clip: 1.0
+  patience: 100           # early stopping on monitor time-step AUPRC
+  monitor_deadline: 0.040 # checkpoint = best monitor deadline AUROC at w
+  pos_weight: 1.0
+
+machines:  # H = h_min of the selected TLS bounds, trained on the TLS cohort
+  d3d: {target: {horizon: 0.040, cohort_horizon: 0.120}}
+  cmod: {target: {horizon: 0.240, cohort_horizon: 0.120}}
+  east: {target: {horizon: 0.120, cohort_horizon: 0.120}}
+# Second reference of the smoothing ablation (H = h_max):
+#   d3d --set target.horizon=0.120, cmod --set target.horizon=0.360, east --set target.horizon=0.240

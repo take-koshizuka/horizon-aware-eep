@@ -1,0 +1,54 @@
+# DCPH: deep Cox proportional hazards on the shared encoder.
+# Original: model.type=dcph, model.survival.dcph.architecture=prefix,
+# risk_set_mode=minibatch, loss_reduction=mean_events, tie_eps=0,
+# monitor_metric=deadline_auroc, paper_optimizer_protocol=fusiondp; see e.g.
+# reports/paper_revision/causal_ffill_full_20261011/heartbeat_20261011_162801/
+#   phase_5301225_retrieved/.../dcph_east_h120_k0_lr0.001__seed2__gru_mlp/
+#   .../fusiondp_resolved_config.yaml
+method: dcph
+
+target:
+  horizon: 0.040          # H [s]: training cohort (dataset t_useful) and the horizon of
+                          # the alarm score 1 - S0(H)^exp(g); the partial likelihood
+                          # does not depend on H, so H changes eligibility only
+
+model: {}                 # log-risk g(z) = w^T z (no bias); no options
+
+encoder:
+  encoder: gru_mlp
+  hidden_dim: 64
+  embedding_depth: 1
+  recurrent_layers: 1
+  gru_output_layer_norm: true
+  gru_bptt_chunk_timesteps: 256
+  mlp_window_timesteps: 10
+  mlp_hidden_dim: 64
+  mlp_depth: 2
+
+data:
+  split_seed: 42
+  calibration_fraction: 0.1
+  monitor_fraction: 0.1
+  test_fraction: 0.2
+  min_len: 15
+  max_len: 2048
+  eval_t_useful: 0.040    # cohort of the written prediction pickles
+
+train:
+  lr: 1.0e-3              # AdamW, weight decay 0, 10 warm-up epochs + cosine
+  batch_size: 50          # shots per mini-batch = one Cox risk set
+  epochs: 210
+  warmup_epochs: 10
+  grad_clip: 1.0
+  patience: 100           # epochs whose monitor partial likelihood is not below the best
+  monitor_deadline: 0.040 # checkpoint = best monitor deadline AUROC at w = 40 ms
+
+# Configuration grid of the paper (4 candidates per device); select one with
+#   --set target.horizon=<H>
+sweep:
+  horizon: [0.020, 0.040, 0.080, 0.120]
+
+machines:  # selected on the monitor split (seed 0)
+  d3d: {target: {horizon: 0.080}}
+  cmod: {target: {horizon: 0.120}}
+  east: {target: {horizon: 0.120}}

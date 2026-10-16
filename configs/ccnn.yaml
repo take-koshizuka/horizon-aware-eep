@@ -1,0 +1,54 @@
+# CCNN binary-classification ("BC") baseline: heep.training.train_ccnn.
+# Values of the paper's 30 CCNN runs (3 devices x H in {20,40,80,120} ms, seed 0, plus seeds 1/2
+# of the selected H), from their fusiondp_resolved_config.yaml (model.type=ccnn,
+# train.loss_type=binary, train.ccnn_training_protocol=positive_training_prefix_cutoff_at_H,
+# train.prefix_deadline_monitor.enabled=true); see docs/ccnn.md.
+method: ccnn
+
+target:
+  # Training horizon H [s]: disruptive training shots are truncated after their last sample with
+  # time-to-disruption >= H, and H is the training/monitor cohort t_useful.
+  # Set per device under `machines` (selected H); grid runs pass --horizon-ms {20,40,80,120}.
+  horizon: null
+
+horizons_ms: [20, 40, 80, 120]   # H grid of the paper (selection on the monitor split, seed 0)
+
+network:                  # cfg.net / cfg.kernel / cfg.mask / cfg.conv of the original
+  hidden_channels: 18     # net.no_hidden
+  num_blocks: 2           # net.no_blocks (S4 blocks, prenorm, BatchNorm, GELU)
+  kernel_hidden: 8        # kernel.no_hidden (MAGNet)
+  kernel_layers: 1        # kernel.no_layers
+  kernel_omega_0: 9.54596 # kernel.omega_0
+  mask_init_value: 0.075  # mask.init_value (gaussian, dynamic cropping)
+  mask_threshold: 0.1     # mask.threshold
+  use_fft: true           # conv.use_fft (FFT for kernels longer than 50 samples)
+
+inference:                # prefix-final scores s_t = sigmoid(f(x[:t+1]))
+  min_prefix_length: 15   # s_t = 0 for shorter prefixes
+  prefix_batch_size: 128  # prefixes per forward pass (affects float rounding only)
+
+data:
+  split_seed: 42
+  calibration_fraction: 0.1
+  monitor_fraction: 0.1
+  test_fraction: 0.2
+  min_len: 15
+  max_len: 2048
+  eval_t_useful: 0.040    # cohort of the prediction pickles (all reported results)
+
+train:
+  lr: 1.0e-3              # optimizer.lr (AdamW, weight decay 0)
+  batch_size: 50
+  epochs: 210
+  warmup_epochs: 10       # linear warm-up, then cosine (per optimizer step)
+  grad_clip: 1.0
+  patience: 100           # early stopping on the monitor deadline AUROC
+  monitor_deadline: 0.040 # checkpoint = best monitor prefix-final deadline AUROC at w = 40 ms
+  pos_weight: 1.0
+
+# Horizon selected on the monitor split (seed-0 runs); these are the H of the original seed-1/2
+# CCNN replicas (replicas_encoders_20261011_140401: ccnn_cmod_h20, ccnn_d3d_h120, ccnn_east_h120).
+machines:
+  cmod: {target: {horizon: 0.020}}
+  d3d: {target: {horizon: 0.120}}
+  east: {target: {horizon: 0.120}}

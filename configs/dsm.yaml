@@ -1,0 +1,65 @@
+# DSM: Deep Survival Machines (Weibull mixture) on the shared encoder.
+# Original: model.type=dsm, model.survival.dsm.architecture=prefix,
+# training_protocol=tls_fair (every valid landmark, epoch_sampling disabled),
+# train.loss_type=dsm, paper_optimizer_protocol=fusiondp; see e.g.
+# reports/paper_revision/causal_ffill_full_20261011/heartbeat_20261011_193402/
+#   phase_5311572_retrieved/.../dsm_fair_east_h80_k3_lr0.001__seed2__gru_mlp/
+#   .../fusiondp_resolved_config.yaml
+method: dsm
+
+target:
+  horizon: 0.040          # H [s]: alarm score F(H|z) = 1 - S(H|z) and training cohort
+                          # (dataset t_useful = model.survival.horizon_seconds); not in the loss
+
+model:
+  k: 3                    # M, number of Weibull components (paper grid {1, 3})
+  distribution: Weibull
+  temp: 1000.0            # gate logits are divided by temp (auton-survival default)
+  discount: 1.0           # weight of censored landmarks
+  elbo: false             # every paper run: exact mixture likelihood (elbo=False in _fit_dsm)
+
+pretrain:                 # unconditional one-component Weibull fit initialising shape/scale
+  iters: 10000            # maximum full-batch Adam iterations
+  lr: 1.0e-2
+  threshold: 1.0e-4       # stop after `patience` (cumulative) steps with |delta val loss| < threshold
+  patience: 3
+
+encoder:
+  encoder: gru_mlp
+  hidden_dim: 64
+  embedding_depth: 1
+  recurrent_layers: 1
+  gru_output_layer_norm: true
+  gru_bptt_chunk_timesteps: 256
+  mlp_window_timesteps: 10
+  mlp_hidden_dim: 64
+  mlp_depth: 2
+
+data:
+  split_seed: 42
+  calibration_fraction: 0.1
+  monitor_fraction: 0.1
+  test_fraction: 0.2
+  min_len: 15
+  max_len: 2048
+  eval_t_useful: 0.040    # cohort of the written prediction pickles
+
+train:
+  lr: 1.0e-3              # AdamW, weight decay 0, 10 warm-up epochs + cosine
+  batch_size: 50          # shots per mini-batch
+  epochs: 210
+  warmup_epochs: 10
+  grad_clip: 1.0          # also applied during pretraining
+  patience: 100           # epochs whose monitor NLL is not below the previous epoch's
+  monitor_deadline: 0.040 # checkpoint = best monitor deadline AUROC at w = 40 ms
+
+# Configuration grid of the paper (8 candidates per device); select one with
+#   --set target.horizon=<H> --set model.k=<M>
+sweep:
+  horizon: [0.020, 0.040, 0.080, 0.120]
+  k: [1, 3]
+
+machines:  # selected on the monitor split (seed 0)
+  d3d: {target: {horizon: 0.120}, model: {k: 1}}
+  cmod: {target: {horizon: 0.080}, model: {k: 3}}
+  east: {target: {horizon: 0.080}, model: {k: 3}}
