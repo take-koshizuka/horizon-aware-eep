@@ -1,7 +1,9 @@
 # Horizon-Aware Early Event Prediction for Tokamak Disruption Alarms
 
+[![arXiv](https://img.shields.io/badge/arXiv-2609.24443-b31b1b.svg)](https://arxiv.org/abs/2609.24443)
+
 Code for the paper *Horizon-Aware Early Event Prediction for Tokamak
-Disruption Alarms*. It trains and evaluates the seven predictors compared in
+Disruption Alarms* ([arXiv:2609.24443](https://arxiv.org/abs/2609.24443)). It trains and evaluates the seven predictors compared in
 the paper on the DIII-D, Alcator C-Mod, and EAST databases of DisruptionBench:
 
 | Method | Prediction target | Entry point | Config |
@@ -183,5 +185,17 @@ The original licence texts are kept in the module headers.
 
 ## Citation
 
-If you use this code, please cite the paper (reference to be added on
-publication).
+If you use this code, please cite the paper:
+
+```bibtex
+@article{koshizuka2026horizon,
+  title         = {Horizon-Aware Early Event Prediction for Tokamak Disruption Alarms},
+  author        = {Koshizuka, Takeshi and Yaguchi, Takaharu},
+  journal       = {arXiv preprint arXiv:2609.24443},
+  year          = {2026},
+  eprint        = {2609.24443},
+  archivePrefix = {arXiv},
+  primaryClass  = {physics.plasm-ph},
+  url           = {https://arxiv.org/abs/2609.24443}
+}
+```
