@@ -23,7 +23,9 @@ test shots; `heep.evaluation` turns these scores into the paper's metrics.
 
 ## Installation
 
-Python 3.11 or later.
+Python 3.11 or later and PyTorch 2.2 to 2.7 (the paper used PyTorch 2.5.1).
+From PyTorch 2.8 on, the chained warm-up/cosine learning-rate schedule
+produces different learning rates, so `pyproject.toml` caps the version.
 
 ```bash
 pip install -e .
